@@ -2,15 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <base href="/">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f7f3eb">
   <meta name="description" content="A daily word game from Crilo. Find longer words using the daily letters in order.">
   <link rel="icon" href="/favicon.png">
-  <link rel="stylesheet" href="style.css?v=answers1">
+  <link rel="stylesheet" href="/style.css?v=127">
+  <link rel="stylesheet" href="/header-fit.css?v=5">
+  <link rel="stylesheet" href="/daily-games.css?v=4">
+  <link rel="stylesheet" href="/wovlo/style.css?v=banner1">
+  <script defer src="/daily-games-menu.js?v=1"></script>
   <title>Wovlo · Crilo</title>
 </head>
 <body>
-  <header><a href="/" aria-label="Crilo home">Crilo</a><span>Daily games</span></header>
+  <header class="topbar"><details class="brand crilo-game-menu"><summary aria-label="CRILO — choose a game">CRILO<svg class="crilo-game-chevron" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="crilo-game-options"><span class="crilo-game-label">DAILY GAMES</span><a href="/index.html?games=3"><span class="crilo-menu-icon wheel-choice-icon" aria-hidden="true"></span><span><strong>Daily Wheel</strong><small>Spin &amp; score</small></span></a><a href="/wovlo/" aria-current="page"><span class="crilo-menu-icon" aria-hidden="true" style="display:grid;place-items:center;background:#e8dfef;color:#603798;font-weight:900">W</span><span><strong>Wovlo</strong><small>Daily word game</small></span></a></div></details><nav><a class="active" href="index.html">PLAY</a><a href="leaderboard.html"><svg class="nav-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h14v8c0 6-3 9-7 9s-7-3-7-9V5Z"/><path d="M9 8H5v4c0 4 2 6 6 6M23 8h4v4c0 4-2 6-6 6M16 22v5m-6 1h12"/></svg> LEADERBOARD</a><a href="ducks.html"><svg class="nav-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 18c0-4 3-7 7-7 2 0 4 1 5 2 0-5 3-8 7-8 3 0 5 2 5 5 0 2-1 3-2 4l4 2-4 2c-1 6-6 10-13 10-6 0-10-4-10-9 0-2 0-3 1-4Z"/><path d="M9 18c2 3 5 4 9 3"/><circle cx="24" cy="10" r="1" fill="currentColor" stroke="none"/></svg> DUCKS</a><a href="/index.html#more-games">MORE GAMES</a></nav><div class="header-actions"><button class="circle-btn" id="helpBtn" aria-label="How to play">?</button><div class="account-wrap"><button class="account-btn" id="accountBtn" style="visibility:hidden" aria-busy="true">SIGN IN</button><div class="account-menu hidden" id="accountMenu"></div></div></div></header>
   <main>
     <section id="intro" aria-labelledby="title">
       <div class="hero">
@@ -49,6 +54,19 @@
       <ul id="found" aria-label="Words found"></ul>
     </section>
   </main>
-  <script type="module" src="game.js?v=ordered1"></script>
+  <dialog id="wovloHelp"><h2>How to play Wovlo</h2><ul>
+          <li>Press Start to reveal the daily word. You get two seconds to read it before guessing opens.</li>
+          <li>Keep every daily letter in order. For example, NET fits in <b>N</b>ugg<b>ET</b>. Each repeated letter needs its own spot.</li>
+          <li>Use single words in the game’s English dictionary. Capitalization is ignored. Spaces and punctuation are excluded.</li>
+          <li>Submit with Enter or the arrow. Each distinct, longer word earns one point. You can retry a missed guess immediately.</li>
+          <li>Everyone gets the same 3–5 letter word. Each has at least 25 answers, including 10 common ones.</li>
+          <li>You get one timed round per browser each day. Refreshing resumes the same clock.</li>
+        </ul><form method="dialog"><button autofocus>Close</button></form></dialog>
+  <script>document.getElementById('helpBtn').onclick = () => document.getElementById('wovloHelp').showModal();</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/header-continuity.js?v=8"></script>
+  <script src="/supabase-config.js?v=21"></script>
+  <script src="/app.js?v=59"></script>
+  <script type="module" src="/wovlo/game.js?v=banner1"></script>
 </body>
 </html>

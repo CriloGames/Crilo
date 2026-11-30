@@ -124,7 +124,7 @@ async function prepare() {
     player = localStorage.getItem(playerStorage) || crypto.randomUUID();
     localStorage.setItem(playerStorage, player);
     byId('notice').textContent = 'Loading dictionary…';
-    const response = await fetch('words.txt');
+    const response = await fetch('/wovlo/words.txt');
     if (!response.ok) throw new Error('Dictionary unavailable');
     const entries = (await response.text()).trim().split(/\r?\n/);
     if (entries.length < 25000 || !entries.includes('tagalong')) throw new Error('Incomplete dictionary');
