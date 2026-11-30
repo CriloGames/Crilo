@@ -1,7 +1,8 @@
 const el=id=>document.getElementById(id);
 const canvas=el('scene'), ctx=canvas.getContext('2d'), music=el('score');
-const LENGTH=80, DURATION=64, STEP=1/120;
-const gusts=[[12,.88],[28,-1.08],[44,.98],[56,-1.22]];
+const LENGTH=240, DURATION=192, STEP=1/120;
+const CAMERA_DISTANCE=8.8, POLE_HALF_LENGTH=2.55;
+const gusts=[[12,0.76],[30,-0.9],[49,0.92],[67,-0.83],[84,1.06],[99,-1.1],[116,0.91],[130,-1.04],[147,1.12],[163,-0.96],[176,1.05],[185,-1.22]];
 let phase='ready', time=0, angle=0, speed=0, pole=0, fallTime=0, width=1,height=1;
 let authorized=false;
 const inputs=new Map();
@@ -23,14 +24,14 @@ function advance(){
 function result(won){
  phase=won?'won':'lost';inputs.clear();el('controls').hidden=true;
  el('title').textContent=won?'Crossing complete':'Off the wire';
- el('copy').textContent=won?'Both feet on stone. You crossed all 80 meters.':Math.floor(time*LENGTH/DURATION)+' meters across. Hold the opposite side as the walker begins to lean.';
+ el('copy').textContent=won?'Both feet on stone. You crossed all '+LENGTH+' meters.':Math.floor(time*LENGTH/DURATION)+' meters across. Hold the opposite side as the walker begins to lean.';
  el('start').textContent=won?'Cross again':'Try again';el('panel').hidden=false;
 }
 async function start(){
  if(!authorized||el('start').disabled)return;
  el('start').disabled=true;el('status').textContent='';inputs.clear();
  time=angle=speed=pole=0;music.currentTime=0;
- try{await music.play();phase='walk';el('panel').hidden=true;el('controls').hidden=false;el('hud').hidden=false;el('meter').textContent='0 / 80 m'}
+ try{await music.play();phase='walk';el('panel').hidden=true;el('controls').hidden=false;el('hud').hidden=false;el('meter').textContent='0 / '+LENGTH+' m'}
  catch{el('status').textContent='Couldn’t play the score. Tap to retry.'}
  finally{el('start').disabled=false}
 }
@@ -74,7 +75,7 @@ function sag(z){return -1.35*Math.sin(Math.PI*clamp(z/LENGTH,0,1))}
 let travel=0,fall=0;
 function project(x,y,z){
  const dz=z-travel, depth=.819*dz-.574*x, f=Math.min(width*.88,height*1.12);
- const scale=f/Math.max(1.1,5.7+depth*.978-(y-sag(travel))*.208);
+ const scale=f/Math.max(1.1,CAMERA_DISTANCE+depth*.978-(y-sag(travel))*.208);
  return [width*.34+(.819*x+.574*dz)*scale,height*.58-((y-sag(travel))*.978+depth*.208)*scale];
 }
 function path(points,color,stroke=0){
@@ -101,7 +102,7 @@ function walker(){
  const z=travel,y=sag(z),step=Math.sin(time*5.2),tilt=angle*(1-finishEase()), bob=.025*Math.abs(step);
  const body=(x,h,d)=>project(x+h*Math.sin(tilt)*.68,y+h*Math.cos(tilt*.5)+bob-fall,z+d);
  const rod=(a,b,color,r)=>path([body(...a),body(...b)],color,r);
- const px=Math.min(width*.88,height*1.12)/5.7;
+ const px=Math.min(width*.88,height*1.12)/CAMERA_DISTANCE;
  const limb=(a,b,c,r)=>rod(a,b,c,Math.max(1,r*px));
  const stride=(1-finishEase())*.17*step;
  for(const side of [-1,1]){
@@ -116,13 +117,35 @@ function walker(){
  const tip=.32*pole+.26*tilt;
  for(const side of [-1,1])limb([side*.13,.96,0],[side*.32,.79-side*.32*tip,.085],'#91a79b',.09);
  const vertices=[];
- for(let i=-10;i<=10;i++){const x=i*.126;vertices.push(body(x,.82-x*tip-.08*x*x-.28*finishEase(),.10))}
+ for(let i=-10;i<=10;i++){const x=i*POLE_HALF_LENGTH/10;vertices.push(body(x,.82-x*tip-.022*x*x-.28*finishEase(),.10))}
  path(vertices,'#261d18',Math.max(3,px*.043));path(vertices,'#d4b88e',Math.max(1.5,px*.022));
  const head=body(0,1.13,.006);ctx.beginPath();ctx.arc(...head,px*.123,0,2*Math.PI);ctx.fillStyle='#c1a088';ctx.fill();
  path([[-.13,1.11,-.06],[-.11,1.24,-.02],[.025,1.29,.01],[.12,1.21,.055],[.1,1.14,0],[0,1.06,-.08]].map(a=>body(...a)),'#475752');
  path([[-.11,1.025,0],[.11,1.04,0],[.065,.99,-.05],[-.08,.98,-.1],[-.16+.08*wind(time),.92,-.27]].map(a=>body(...a)),'#d29460');
 }
-function finishEase(){return clamp((time-62.8)/1.2,0,1)}
+function finishEase(){return clamp((time-(DURATION-1.2))/1.2,0,1)}
+// Stable particle lanes repeat with the score. Time stops advancing on pause.
+function drawWind(){
+ const gust=wind(time);
+ const intensity=Math.abs(gust);
+ if(intensity<.025)return;
+ const direction=Math.sign(gust);
+ const span=width+100;
+ for(let i=0;i<48;i++){
+  const depth=((i*37)%47)/47;
+  const rate=(.23+.39*depth)*span;
+  const progress=(time*rate+i*.618034*span)%span;
+  const x=(direction>0?progress:span-progress)-50;
+  const y=height*(.12+.79*((i*.754878)%1))+
+    (3+depth*5)*Math.sin(time*1.7+i);
+  const length=direction*(8+depth*23)*Math.min(width/420,1.8);
+  ctx.strokeStyle='rgba(192,215,219,'+Math.min(.55,intensity*(.12+.30*depth))+')';
+  ctx.lineWidth=.65+depth*.8;
+  ctx.beginPath();ctx.moveTo(x-length,y+length*.09);
+  ctx.quadraticCurveTo(x-length*.45,y+length*.035,x,y);
+  ctx.stroke();
+ }
+}
 function draw(){
  travel=phase==='ready'?0:clamp(time/DURATION,0,1)*LENGTH;
  fall=phase==='fall'?Math.pow((performance.now()-fallTime)/330,2):phase==='lost'?12:0;
@@ -135,12 +158,13 @@ function draw(){
  }
  cliff(LENGTH,1);
  const rope=[];
- for(let z=Math.max(0,travel-5.1);z<LENGTH;z+=.23){
+ for(let z=Math.max(0,travel-8.2);z<LENGTH;z+=Math.max(.23,(z-travel)*.028)){
   const w=wind(time+(z-travel)*.75), shake=.10*w*Math.sin((z-travel)*1.4+time*3)*Math.sin(Math.PI*z/LENGTH);
   rope.push(project(shake,sag(z),z))
  }
  rope.push(project(0,0,LENGTH));path(rope,'#827d71',2);
- if(travel<6)cliff(0,-1);
+ if(travel<9)cliff(0,-1);
+ drawWind();
  walker();
 }
 function frame(){
@@ -148,7 +172,7 @@ function frame(){
   const target=Math.min(DURATION,music.currentTime);
   while(phase==='walk'&&time+STEP<=target+.00001)advance();
   if(phase==='walk'&&target>=DURATION-.001){time=DURATION;phase='landing';el('controls').hidden=true}
-  el('meter').textContent=Math.min(80,Math.floor(time*LENGTH/DURATION))+' / 80 m';
+  el('meter').textContent=Math.min(LENGTH,Math.floor(time*LENGTH/DURATION))+' / '+LENGTH+' m';
   const strength=wind(time);el('wind').textContent=Math.abs(strength)>.2?(strength>0?'Wind →':'← Wind'):'';
  }
  if(phase==='landing'&&music.ended)result(true);
