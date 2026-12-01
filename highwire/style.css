@@ -4,3 +4,16 @@
 #controls{gap:8px;left:3%;right:3%}
 #controls button{min-width:0;padding-inline:clamp(7px,2vw,20px)}
 #controls button.held{background:#52685e;border-color:#d1c6a9}
+
+header{background:#11151b;border-color:#333640}
+header b{font-family:Georgia,serif;letter-spacing:.025em;color:#f4e3cc}
+header a,#sound{color:#d8d6d4}
+#panel{background:linear-gradient(110deg,#171b22f5,#151922eb);border-left-color:#e1ab75;border-radius:0 12px 12px 0}
+#panel h1{color:#f8ead8;letter-spacing:-.035em}
+#start{background:#e9bd8e;border-radius:6px}
+#hud{align-items:flex-start}
+#meter,#wind:not(:empty){background:#171b25cc;border:1px solid #b7aca342;border-radius:18px;padding:4px 13px;font-size:.86rem}
+#wind:not(:empty){color:#ffe2b8}
+#controls button{background:#1b202bdc;border-color:#b5aca25e;color:#eee4d5}
+#controls button.held{background:#755a44;border-color:#e6bd8b}
+@media(max-height:490px){#panel{bottom:5%;padding:12px 16px;width:min(335px,92%)}#panel h1{font-size:30px}#panel p{font-size:.84rem;margin:6px 0 10px}header{min-height:40px}}

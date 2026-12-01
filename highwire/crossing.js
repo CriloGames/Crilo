@@ -1,5 +1,7 @@
 const el=id=>document.getElementById(id);
 const canvas=el('scene'), ctx=canvas.getContext('2d'), music=el('score');
+const backdrop=new Image();
+backdrop.src=new URL('afterglow.webp',import.meta.url).href;
 const LENGTH=240, DURATION=192, STEP=1/120;
 const CAMERA_DISTANCE=8.8, POLE_HALF_LENGTH=2.55;
 const gusts=[[12,0.76],[30,-0.9],[49,0.92],[67,-0.83],[84,1.06],[99,-1.1],[116,0.91],[130,-1.04],[147,1.12],[163,-0.96],[176,1.05],[185,-1.22]];
@@ -27,7 +29,8 @@ function stepWalker(){
  feet[step.foot]=step.from+(step.to-step.from)*blend;
  lift[step.foot]=.14*Math.sin(Math.PI*u)**1.4;
  // The hips carry forward between steps while the trailing boot accelerates past them.
- const hipZ=(feet[1-step.foot]+step.from+(step.to-step.from)*u)/2;
+ const transfer=u-.24*Math.sin(2*Math.PI*u)/(2*Math.PI);
+ const hipZ=(feet[1-step.foot]+step.from+(step.to-step.from)*transfer)/2;
  travel=clamp(hipZ,0,LENGTH);
  const arc=Math.sin(Math.PI*u);
  dip=.035*arc;
@@ -124,68 +127,141 @@ function path(points,color,stroke=0){
  else{ctx.closePath();ctx.fillStyle=color;ctx.fill()}
 }
 function cliff(z,dir){
- const ring=[],bottom=[],tones=['#273238','#192328','#354147','#1f2a30','#414c50','#212a31','#161d23'];
- for(let i=0;i<7;i++){
-  const a=i*2*Math.PI/7,r=1.9+.32*Math.sin(i*6.8);
-  const x=r*Math.cos(a),forward=z+dir*2.0+r*1.2*Math.sin(a);
-  ring.push([x,-.08,forward]);bottom.push([x*.55,-3.7-.85*(i%3),forward+.4]);
+ const rim=[],ledge=[],base=[],count=13,center=z+1.9*dir;
+ for(let i=0;i<count;i++){
+  const a=i*2*Math.PI/count,r=1.80+.17*Math.sin(i*4.1+.8);
+  const x=r*Math.cos(a),offset=r*1.22*Math.sin(a);
+  rim.push([x,-.045-.046*(1+Math.sin(i*2.5)),center+offset]);
+  ledge.push([x*.96+.09,-.51-.26*(1+Math.sin(i*4.7)),center+offset*.96]);
+  base.push([x*.66-.16,-3.1-.85*(1+Math.cos(i*2.3)),center+offset*.78]);
  }
- const faces=ring.map((p,i)=>({i,depth:(p[2]+ring[(i+1)%7][2])*.819-(p[0]+ring[(i+1)%7][0])*.574})).sort((a,b)=>b.depth-a.depth);
- for(const {i} of faces){const j=(i+1)%7;
-  path([bottom[i],bottom[j],[.1,-12,z+2*dir],bottom[i]].map(p=>project(...p)),tones[(i+1)%7]);
-  path([ring[i],ring[j],bottom[j],bottom[i]].map(p=>project(...p)),tones[i]);
+ const face=(points,tone)=>path(points.map(p=>project(...p)),tone);
+ const order=rim.map((p,i)=>({i,depth:(p[2]+rim[(i+1)%count][2])*.819-(p[0]+rim[(i+1)%count][0])*.574})).sort((a,b)=>b.depth-a.depth);
+ const facets=['#404049','#30323c','#494950','#3c3c44','#383843'];
+ const strata=['#57545b','#4b4951','#626066','#524e54'];
+ const between=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+ const fissures=['#373740','#34363e','#404049','#3c3d46'];
+ for(const {i} of order){
+  const j=(i+1)%count;
+  face([base[i],base[j],[-.22,-14,center+.4]],facets[(i+2)%5]);
+  face([ledge[i],ledge[j],base[j],base[i]],facets[i%5]);
+  face([rim[i],rim[j],ledge[j],ledge[i]],strata[i%4]);
+  // Fracture planes and sediment bands follow the local surface of each facet.
+  const at=(u,v)=>between(between(ledge[i],ledge[j],u),between(base[i],base[j],u),v);
+  const split=.25+.12*Math.sin(i*2.8);
+  face([at(split,0),at(split+.13,.28),at(split+.08,.54),at(split+.21,.78),at(split+.08,.64),at(split+.025,.49)],fissures[i%4]);
+  for(let band=0;band<3;band++){
+   const level=.17+band*.235, rise=.06*Math.sin(i+band);
+   face([at(.02,level),at(.52,level+rise),at(.91,level+rise*.7),at(.67,level+.024+rise),at(.12,level+.019)],'rgba(179,165,166,.115)');
+  }
+  const edge=between(rim[i],rim[j],.76), low=between(ledge[i],ledge[j],.41);
+  face([between(rim[i],rim[j],.19),edge,between(edge,low,.43),between(rim[i],low,.25)],'rgba(226,203,180,.095)');
  }
- path(ring.map(p=>project(...p)),'#697575');
- const ringPt=project(0,.04,z);ctx.beginPath();ctx.arc(...ringPt,Math.max(1,Math.abs(project(.06,.04,z)[0]-ringPt[0])),0,Math.PI*2);ctx.strokeStyle='#c4ab83';ctx.lineWidth=2;ctx.stroke();
+ const crown=[-.14,-.012,center];
+ for(const {i} of order)face([rim[i],rim[(i+1)%count],crown],['#696468','#716b6d','#766f71','#706969'][i%4]);
+ for(const {i} of order){
+  const j=(i+1)%count, inner=between(crown,rim[i],.40+.16*Math.sin(i));
+  const start=between(rim[i],rim[j],.34),turn=between(start,inner,.44);
+  face([start,between(rim[i],rim[j],.365),turn,inner,between(turn,rim[j],.018)],'#605c61');
+  const flake=between(crown,rim[j],.69);
+  face([flake,between(flake,rim[j],.28),between(flake,rim[i],.13)],'#82797a');
+ }
+ const pin=project(0,.02,z), top=project(0,.105,z);
+ path([pin,top],'#c0a380',Math.max(1,Math.hypot(pin[0]-top[0],pin[1]-top[1])*.55));
+ if(dir===1){
+  const foot=project(-.62,0,center+.35),lamp=project(-.62,.83,center+.35);
+  const h=Math.hypot(foot[0]-lamp[0],foot[1]-lamp[1]),radius=clamp(h*.16,1,8);
+  path([foot,lamp],'#393941',Math.max(1,h*.068));
+  const glow=ctx.createRadialGradient(...lamp,0,...lamp,radius*3.8);
+  glow.addColorStop(0,'rgba(255,196,120,.60)');glow.addColorStop(1,'rgba(255,196,120,0)');
+  ctx.fillStyle=glow;ctx.fillRect(lamp[0]-radius*4,lamp[1]-radius*4,radius*8,radius*8);
+  ctx.fillStyle='#ffe0a1';ctx.beginPath();ctx.arc(...lamp,radius*.55,0,Math.PI*2);ctx.fill();
+ }
+}
+function panel(points,color,rounding=.23){
+ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+ ctx.fillStyle=color;ctx.beginPath();
+ for(let i=0;i<points.length;i++){
+  const p=points[i],before=points[(i+points.length-1)%points.length],after=points[(i+1)%points.length];
+  const entry=mix(p,before,rounding),exit=mix(p,after,rounding);
+  if(i===0)ctx.moveTo(...entry);else ctx.lineTo(...entry);
+  ctx.quadraticCurveTo(...p,...exit);
+ }
+ ctx.closePath();ctx.fill();
+}
+function tapered(a,b,r,s,color){
+ const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+ const x=-dy/length,y=dx/length;
+ panel([[a[0]+x*r,a[1]+y*r],[b[0]+x*s,b[1]+y*s],
+  [b[0]+dx/length*s,b[1]+dy/length*s],[b[0]-x*s,b[1]-y*s],
+  [a[0]-x*r,a[1]-y*r],[a[0]-dx/length*r,a[1]-dy/length*r]],color,.32);
 }
 function walker(){
- const z=travel,y=sag(z),tilt=angle*(1-finishEase()), bob=-dip;
- const twist=weight*2.1;
- const body=(x,h,d)=>project(lateral(z)+weight+x+h*Math.sin(tilt)*.77,
-  y+h*Math.cos(tilt*.5)+bob-fall,z+d+x*twist);
- const rod=(a,b,color,r)=>path([body(...a),body(...b)],color,r);
+ const z=travel,y=sag(z),landing=finishEase(),fallSign=Math.sign(angle);
+ const drop=Math.min(fall,6),tilt=angle*(1-landing)+fallSign*Math.min(.9,drop*.32);
+ const stepPhase=swing?swing.progress:0,direction=swing?Math.sign(swing.to-swing.from):0;
+ const push=Math.sin(stepPhase*Math.PI)**2;
+ const bob=-dip*.70+Math.sin(time*2.65)*.005;
+ const twist=weight*1.7;
+ const sway=lateral(z)+weight+fallSign*drop*.32;
+ const gust=wind(time);
+ const body=(x,h,d)=>project(sway+x+h*Math.sin(tilt)*.78,
+  y+h*Math.cos(tilt*.66)+bob-fall,z+d+x*twist+h*(.030*direction*push));
  const px=Math.min(width*.88,height*1.12)/CAMERA_DISTANCE;
- const limb=(a,b,c,r)=>rod(a,b,c,Math.max(1,r*px));
- // Calculate each knee from the hip and the planted (or lifted) ankle.
+ const shape=(pts,col,r)=>panel(pts.map(p=>body(...p)),col,r);
+ const ball=(p,rx,ry,col)=>{
+  ctx.beginPath();ctx.ellipse(...p,rx*px,ry*px,0,0,2*Math.PI);ctx.fillStyle=col;ctx.fill();
+ };
  for(let foot=0;foot<2;foot++){
-  const side=foot*2-1, footZ=feet[foot], dz=footZ-z;
-  const hipY=.62*Math.cos(tilt*.5)+bob;
-  const ankleY=sag(footZ)-y+.045+lift[foot];
-  const dy=ankleY-hipY, reach=Math.hypot(dy,dz);
-  const bend=Math.sqrt(Math.max(0,.36**2-(reach/2)**2));
-  const kneeY=(hipY+ankleY)/2+bend*dz/reach;
-  const kneeZ=dz/2-bend*dy/reach;
-  const hipX=lateral(z)+weight+side*.074+.62*Math.sin(tilt)*.77;
-  const ankleX=lateral(footZ)+side*.016;
-  const knee=project((hipX+ankleX)/2+side*.02,y+kneeY-fall,z+kneeZ);
+  const side=foot*2-1;
+  const settling=feet[foot]<LENGTH && landing>0?landing*landing*(3-2*landing):0;
+  const footZ=feet[foot]+settling*(LENGTH+.06-feet[foot]),dz=footZ-z;
+  const hipY=.73*Math.cos(tilt*.66)+bob;
+  const ankleY=sag(footZ)-y+.065+lift[foot]+.085*Math.sin(Math.PI*settling);
+  const dy=ankleY-hipY,reach=Math.hypot(dy,dz)||1;
+  const bend=Math.sqrt(Math.max(0,.373**2-(reach*.5)**2));
+  const hipX=sway+side*.086+.73*Math.sin(tilt)*.78;
+  const ankleX=lateral(footZ)+side*.014+fallSign*drop*.32;
+  const knee=project((hipX+ankleX)/2+side*.025,y+(hipY+ankleY)/2+bend*dz/reach-fall,z+dz*.5-bend*dy/reach);
   const ankle=project(ankleX,y+ankleY-fall,footZ);
-  path([body(side*.074,.62,0),knee],foot?'#4b565b':'#313c42',px*.103);
-  path([knee,ankle],foot?'#697379':'#48555b',px*.077);
-  path([ankle,project(ankleX,y+ankleY-.012-fall,footZ+.105)],'#bda68c',px*.069);
+  tapered(body(side*.086,.73,0),knee,px*.080,px*.056,foot?'#435567':'#293947');
+  tapered(knee,ankle,px*.057,px*.039,foot?'#556773':'#374751');
+  const pitch=swing?.foot===foot?-Math.sin(2*Math.PI*stepPhase)*.48*direction:0;
+  const boot=(h,d)=>project(ankleX,y+ankleY-fall+h*Math.cos(pitch)+d*Math.sin(pitch),footZ+d);
+  panel([[.066,-.052],[.060,.039],[-.010,.074],[-.017,.15],[-.060,.15],[-.062,-.060]].map(p=>boot(...p)),foot?'#ab7957':'#805c49');
+  path([boot(-.054,-.048),boot(-.057,.115),boot(-.047,.15)],'#352e32',Math.max(1,px*.016));
  }
- const coat=[[-.13,1.01,0],[-.20,.57,-.055],[.19,.58,-.055],[.14,1.01,0]];
- path(coat.map(a=>body(...a)),'#648782');
- path([[-.13,.99,-.02],[.03,.90,-.10],[.05,.59,-.08],[-.19,.57,-.05]].map(a=>body(...a)),'#3f635e');
- path([[.03,.90,-.10],[.14,1.01,0],[.19,.58,-.055],[.05,.59,-.08]].map(a=>body(...a)),'#789891');
- path([[-.17,.67,-.065],[.15,.67,-.06],[.17,.63,-.064],[-.18,.63,-.068]].map(a=>body(...a)),'#474b42');
- const tip=.32*pole+.26*tilt;
- const gripHeight=x=>.82-x*tip-.022*x*x-.28*finishEase();
+ const tip=.37*pole+.29*tilt;
+ const gripHeight=x=>.98-x*tip-.019*x*x-.28*landing;
+ const polePoint=x=>body(x,gripHeight(x),.15);
+ const pts=Array.from({length:25},(_,i)=>polePoint(POLE_HALF_LENGTH*(i/12-1)));
+ path(pts,'#312932',Math.max(2.7,px*.039));path(pts,'#d7b389',Math.max(1.4,px*.023));
  for(const side of [-1,1]){
-  const elbow=[side*.24,.78-side*.09*tip,-.025];
-  const grip=[side*.34,gripHeight(side*.34),.10];
-  limb([side*.13,.97,0],elbow,'#648782',.095);
-  limb(elbow,grip,'#91a79b',.074);
+  for(const d of [.42,2.38])path([polePoint(side*d),polePoint(side*(d+.09))],'#896e5e',Math.max(1.8,px*.031));
  }
- const vertices=[];
- for(let i=-10;i<=10;i++){const x=i*POLE_HALF_LENGTH/10;vertices.push(body(x,gripHeight(x),.10))}
- path(vertices,'#261d18',Math.max(3,px*.043));path(vertices,'#d4b88e',Math.max(1.5,px*.022));
- for(const side of [-1,1]){
-  const x=side*.34,hand=body(x,gripHeight(x),.10);
-  ctx.fillStyle='#c5a98b';ctx.beginPath();ctx.arc(...hand,px*.039,0,Math.PI*2);ctx.fill();
- }
- const head=body(0,1.13,.006);ctx.beginPath();ctx.arc(...head,px*.123,0,2*Math.PI);ctx.fillStyle='#c1a088';ctx.fill();
- path([[-.13,1.11,-.06],[-.11,1.24,-.02],[.025,1.29,.01],[.12,1.21,.055],[.1,1.14,0],[0,1.06,-.08]].map(a=>body(...a)),'#475752');
- path([[-.11,1.025,0],[.11,1.04,0],[.065,.99,-.05],[-.08,.98,-.1],[-.16+.08*wind(time),.92,-.27]].map(a=>body(...a)),'#d29460');
+ const arm=side=>{
+  const hand=polePoint(side*.365);
+  const elbow=body(side*(.265+.035*Math.abs(tilt)),.89-side*.13*tip,-.023);
+  tapered(body(side*.153,1.13,.014),elbow,.071*px,.054*px,side<0?'#805742':'#c68a59');
+  tapered(elbow,hand,.053*px,.035*px,side<0?'#ac7851':'#e2a76e');
+  ball(hand,.046,.043,'#684c3f');
+ };
+ arm(-1);
+ shape([[-.14,1.16,.02],[.12,1.18,.01],[.21,1.08,0],[.15,.90,-.015],[.18,.69,-.07],[-.16,.67,-.10],[-.19,.79,-.09],[-.18,1.06,-.04]],'#b97e53');
+ shape([[-.16,1.12,-.045],[-.07,1.15,-.08],[-.04,.74,-.12],[-.16,.69,-.10],[-.19,.81,-.09]],'#8e5c49');
+ shape([[-.16,1.13,-.04],[0,1.19,-.06],[.16,1.15,0],[.19,1.09,.04],[.06,1.05,-.07],[-.16,1.02,-.07]],'#d9a273');
+ shape([[-.13,1.07,-.08],[.065,1.095,-.105],[.108,1.018,-.13],[.09,.858,-.14],[-.11,.835,-.135],[-.15,.92,-.12]],'#46585a');
+ shape([[-.14,1.067,-.125],[.064,1.09,-.143],[.083,1.015,-.15],[-.035,.986,-.16],[-.14,1.004,-.14]],'#71837d');
+ shape([[-.04,1.01,-.163],[-.011,1.014,-.163],[-.012,.955,-.157],[-.039,.95,-.157]],'#d9b385',.08);
+ arm(1);
+ shape([[-.075,1.25,0],[.063,1.30,.04],[.116,1.28,.078],[.12,1.249,.127],[.102,1.24,.152],[.094,1.212,.11],[.034,1.183,.08],[-.074,1.205,-.014]],'#dbab8a',.22);
+ ball(body(.086,1.249,.025),.024,.031,'#bb846c');
+ shape([[-.113,1.257,-.043],[-.10,1.361,-.031],[-.035,1.405,-.05],[.055,1.391,-.002],[.116,1.337,.046],[.112,1.292,.082],[.022,1.273,.005],[-.075,1.245,-.063]],'#334b5b',.35);
+ shape([[-.117,1.293,-.052],[-.009,1.313,-.052],[.113,1.326,.069],[.124,1.29,.077],[.008,1.272,-.033],[-.107,1.252,-.067]],'#6a818a');
+ const flutter=Math.sin(time*4-z*.09)*(.018+.04*Math.abs(gust));
+ const tailX=-.14+gust*.19;
+ shape([[-.1,1.184,-.064],[.064,1.197,.041],[.090,1.154,.044],[-.05,1.129,-.07],[-.12,1.15,-.094]],'#f2bd6b');
+ shape([[-.078,1.163,-.09],[-.12,1.16,-.18],[tailX,1.091+flutter,-.29],[tailX-.026,1.10+flutter*1.4,-.41],[tailX+.038,1.05+flutter,-.37],[-.07,1.078,-.19]],'#d99557');
 }
 function finishEase(){return phase==='won'?1:phase==='landing'?clamp((performance.now()-landingAt)/1200,0,1):0}
 function lateral(z){
@@ -220,19 +296,19 @@ function drawWind(){
 function draw(){
 
  fall=phase==='fall'?Math.pow((performance.now()-fallTime)/330,2):phase==='lost'?12:0;
- const g=ctx.createLinearGradient(0,0,0,height);g.addColorStop(0,'#263239');g.addColorStop(.44,'#121a20');g.addColorStop(.87,'#050709');g.addColorStop(1,'#020304');ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
- for(let layer=0;layer<3;layer++){
-  const pts=[[0,height]];
-  for(let i=-1;i<=75;i++){const x=i/74;const n=x*11+layer*2.1+travel*.0009;
-   pts.push([x*width,height*(.33+layer*.055+.045*Math.sin(n*2.2)+.035*Math.cos(n*3.4)+.013*Math.sin(n*13))])}
-  pts.push([width,height]);path(pts,['#233036','#1a252b','#11191e'][layer]);
+ if(backdrop.complete && backdrop.naturalWidth){
+  const scale=Math.max(width/backdrop.naturalWidth,height/backdrop.naturalHeight)*1.045;
+  const w=backdrop.naturalWidth*scale,h=backdrop.naturalHeight*scale;
+  ctx.drawImage(backdrop,(width-w)*(.30+.12*travel/LENGTH),(height-h)*.38,w,h);
+ }else{
+  const sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,'#373545');sky.addColorStop(.42,'#252936');sky.addColorStop(1,'#050609');ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
  }
  cliff(LENGTH,1);
  const rope=[];
  for(let z=Math.max(0,travel-8.2);z<LENGTH;z+=Math.max(.23,(z-travel)*.028)){
   rope.push(project(lateral(z),sag(z),z))
  }
- rope.push(project(0,0,LENGTH));path(rope,'#827d71',2);
+ rope.push(project(0,0,LENGTH));path(rope,'#292b32',3);path(rope,'#c3a88d',1.35);
  if(travel<9)cliff(0,-1);
  drawWind();
  walker();
